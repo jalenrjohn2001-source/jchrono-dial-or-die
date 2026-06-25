@@ -1,0 +1,630 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dial or Die — Call Block Survival</title>
+<style>
+  :root{--bg:#0d1117;--panel:#161b22;--panel2:#1c2129;--line:#2d333b;--text:#e6edf3;--dim:#8b949e;
+        --green:#3fb950;--blue:#58a6ff;--red:#f85149;--amber:#d29922;--purple:#bc8cff}
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{background:var(--bg);color:var(--text);font:16px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+  body{display:flex;justify-content:center;min-height:100vh;padding:18px 14px}
+  .wrap{width:100%;max-width:640px}
+  .mono{font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+  .screen{display:none}.screen.on{display:block}
+  /* ---------- title ---------- */
+  #title{text-align:center;padding-top:7vh}
+  #title .logo{font-size:clamp(40px,9vw,64px);font-weight:900;letter-spacing:-2px;line-height:1.05}
+  #title .logo .d{color:var(--green);text-shadow:0 0 24px rgba(63,185,80,.35)}
+  #title .logo .x{color:var(--red);text-shadow:0 0 24px rgba(248,81,73,.35)}
+  #title .tag{color:var(--dim);margin:14px auto 26px;max-width:440px;font-size:15px}
+  .rules{max-width:460px;margin:0 auto 26px;text-align:left;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px 18px;font-size:14px}
+  .rules div{display:flex;gap:10px;margin:7px 0;color:var(--dim)}
+  .rules b{color:var(--text);font-weight:600}
+  .rules .ic{flex:0 0 20px;text-align:center}
+  .bigbtn{display:inline-block;background:var(--green);color:#04260e;border:none;border-radius:10px;
+          font-size:18px;font-weight:800;padding:15px 34px;cursor:pointer;letter-spacing:.3px}
+  .bigbtn:hover{filter:brightness(1.1)}
+  .bigbtn.alt{background:var(--panel);color:var(--text);border:1px solid var(--line);font-weight:600}
+  .best-line{margin-top:18px;color:var(--dim);font-size:13px}
+  .best-line b{color:var(--amber)}
+  .backlink{display:block;margin-top:30px;color:var(--dim);font-size:13px;text-decoration:none}
+  .backlink:hover{color:var(--blue)}
+  /* ---------- hud ---------- */
+  #hud{display:none;justify-content:space-between;align-items:center;gap:8px;margin-bottom:14px;font-size:13px}
+  #hud.on{display:flex}
+  .chip{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:4px 10px;white-space:nowrap}
+  .chip.demo-y{border-color:#2ea04366;color:var(--green)}
+  .chip.demo-n{border-color:#d2992266;color:var(--amber)}
+  #combochip{color:var(--purple)}
+  #mute{cursor:pointer;user-select:none}
+  /* ---------- ring ---------- */
+  #ring{text-align:center;padding-top:12vh}
+  #ring .rr{font-size:34px;font-weight:900;letter-spacing:4px;color:var(--green);animation:pulse 1s infinite}
+  @keyframes pulse{50%{opacity:.35}}
+  #ring .who{margin-top:18px;font-size:20px;font-weight:700}
+  #ring .sub{color:var(--dim);margin-top:6px;font-size:14px}
+  #ring .warn{margin-top:16px;font-size:13px;color:var(--amber)}
+  /* ---------- call ---------- */
+  .pcard{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-bottom:12px;
+         display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+  .pcard .nm{font-weight:700;font-size:16px}
+  .pcard .bz{color:var(--dim);font-size:13px}
+  .pcard .md{color:var(--dim);font-size:12px;font-style:italic;margin-top:4px}
+  .pat{font-size:13px;color:var(--dim);text-align:right;white-space:nowrap}
+  .pat .bars{font-size:15px;letter-spacing:2px}
+  .dlg{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:16px 18px;min-height:108px;margin-bottom:12px}
+  .ctx{color:var(--dim);font-size:13px;font-style:italic;margin-bottom:8px}
+  .pline{font-size:18px;font-weight:600}
+  .pline::before{content:"☎ ";opacity:.6}
+  .resp{font-size:17px;font-weight:600;margin-top:10px}
+  .note{margin-top:12px;border-radius:8px;padding:10px 12px;font-size:13.5px;line-height:1.5}
+  .note.g{background:#12261a;border:1px solid #2ea04355;color:#b8e6c4}
+  .note.c{background:#1f1430;border:1px solid #bc8cff55;color:#dcc8ff}
+  .note.a{background:#2b2111;border:1px solid #d2992255;color:#ecd3a0}
+  .note.r{background:#2d1416;border:1px solid #f8514955;color:#f0b0ac}
+  .note b{font-weight:700}
+  /* timer */
+  #tbox{height:10px;background:var(--panel);border:1px solid var(--line);border-radius:6px;overflow:hidden;margin-bottom:14px}
+  #tbar{height:100%;width:100%;background:var(--green);transition:width .1s linear}
+  /* cards */
+  .cards{display:flex;flex-direction:column;gap:10px}
+  .cardbtn{background:var(--panel);border:1px solid var(--line);border-radius:12px;color:var(--text);
+           text-align:left;font-size:15px;line-height:1.5;padding:13px 15px;cursor:pointer;display:flex;gap:11px}
+  .cardbtn:hover:not(:disabled){border-color:var(--blue);background:var(--panel2)}
+  .cardbtn:disabled{opacity:.45;cursor:default}
+  .cardbtn .key{flex:0 0 22px;height:22px;border:1px solid var(--line);border-radius:5px;color:var(--dim);
+                font-size:12px;display:flex;align-items:center;justify-content:center;margin-top:2px}
+  .contbtn{margin-top:14px;background:var(--panel);border:1px solid var(--line);color:var(--text);border-radius:10px;
+           padding:12px 22px;font-size:15px;font-weight:700;cursor:pointer;width:100%}
+  .contbtn:hover{border-color:var(--blue)}
+  .contbtn.go{background:var(--green);color:#04260e;border-color:var(--green)}
+  /* outcome interstitial */
+  .stamp{font-size:30px;font-weight:900;text-align:center;margin:18px 0 6px;letter-spacing:1px}
+  .stamp.book{color:var(--green)}.stamp.dead{color:var(--red)}.stamp.lost{color:var(--amber)}.stamp.vm{color:var(--blue)}
+  .stampsub{text-align:center;color:var(--dim);font-size:14px;margin-bottom:10px}
+  /* ---------- results ---------- */
+  #result h1{font-size:30px;text-align:center;margin:10px 0 4px}
+  #result .finalscore{text-align:center;font-size:44px;font-weight:900;color:var(--green);margin:8px 0}
+  #result .newbest{text-align:center;color:var(--amber);font-weight:700;font-size:14px;margin-bottom:8px}
+  .stamps{display:flex;justify-content:center;gap:8px;margin:16px 0;flex-wrap:wrap}
+  .stamps .st{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 10px;text-align:center;font-size:12px;min-width:86px}
+  .stamps .st .big{font-size:18px;font-weight:800;display:block;margin-bottom:2px}
+  .statrow{display:flex;justify-content:center;gap:18px;color:var(--dim);font-size:14px;margin-bottom:18px}
+  .statrow b{color:var(--text)}
+  .film{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin-bottom:18px}
+  .film h2{font-size:15px;margin-bottom:10px;color:var(--amber)}
+  .film .item{font-size:13.5px;color:var(--dim);padding:8px 0;border-top:1px solid var(--line);line-height:1.5}
+  .film .item:first-of-type{border-top:none}
+  .film .clean{color:var(--green);font-size:14px}
+  .btnrow{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div id="hud">
+    <span class="chip mono" id="callchip">CALL 1/5</span>
+    <span class="chip mono" id="scorechip">0</span>
+    <span class="chip mono" id="combochip">COMBO ×0</span>
+    <span class="chip" id="demochip"></span>
+    <span class="chip" id="mute">🔊</span>
+  </div>
+
+  <div id="title" class="screen on">
+    <div class="logo"><span class="d">DIAL</span> or <span class="x">DIE</span></div>
+    <p class="tag">Five dials. One call block. Pick your next line before the timer dies — the traps in your hand are real lines that kill real calls.</p>
+    <div class="rules">
+      <div><span class="ic">⏱</span><span><b>Dead air = dead call.</b> Hesitate past the timer and he hangs up.</span></div>
+      <div><span class="ic">☠</span><span><b>Trap cards end the call instantly.</b> The −40% question, fake referrals, fake stats, the word "software."</span></div>
+      <div><span class="ic">▰</span><span><b>Soft mistakes drain his patience.</b> Three and he's gone.</span></div>
+      <div><span class="ic">⚡</span><span><b>Real stats are critical hits.</b> Cited numbers only — "says who?" is fatal.</span></div>
+      <div><span class="ic">✅</span><span><b>Booking the Zoom wins the call.</b> Not the close. Not price. The Zoom.</span></div>
+    </div>
+    <button class="bigbtn" id="startbtn">☎ START THE BLOCK</button>
+    <p class="best-line" id="bestline"></p>
+    <p class="best-line" style="margin-top:8px">Tuesday, 8:31 AM. Coffee's hot. The list is printed.</p>
+    <a class="backlink" href="https://jchrono-team-kit-k7x2.vercel.app/">← back to the playbook hub</a>
+  </div>
+
+  <div id="ring" class="screen">
+    <div class="rr">RRRING… RRRING…</div>
+    <div class="who" id="ringwho"></div>
+    <div class="sub" id="ringsub"></div>
+    <div class="warn" id="ringwarn"></div>
+  </div>
+
+  <div id="call" class="screen">
+    <div class="pcard">
+      <div>
+        <div class="nm" id="pname"></div>
+        <div class="bz" id="pbiz"></div>
+        <div class="md" id="pmood"></div>
+      </div>
+      <div class="pat">patience<br><span class="bars" id="pbars"></span></div>
+    </div>
+    <div id="tbox"><div id="tbar"></div></div>
+    <div class="dlg" id="dlg"></div>
+    <div class="cards" id="cards"></div>
+    <div id="callend"></div>
+  </div>
+
+  <div id="result" class="screen">
+    <h1>BLOCK OVER</h1>
+    <div class="finalscore" id="fscore"></div>
+    <div class="newbest" id="newbest"></div>
+    <div class="stamps" id="stamps"></div>
+    <div class="statrow" id="rstats"></div>
+    <div class="film" id="film"></div>
+    <div class="btnrow">
+      <button class="bigbtn" id="againbtn">↺ RUN IT BACK</button>
+      <a class="bigbtn alt" href="https://jchrono-team-kit-k7x2.vercel.app/" style="text-decoration:none">← Back to hub</a>
+    </div>
+  </div>
+
+</div>
+<script>
+'use strict';
+/* ============ helpers ============ */
+const $=id=>document.getElementById(id);
+const rnd=a=>a[Math.floor(Math.random()*a.length)];
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const fmt=n=>n.toLocaleString('en-US');
+
+/* ============ audio ============ */
+let AC=null, muted=localStorage.getItem('dod_mute')==='1';
+function ac(){ if(!AC) AC=new (window.AudioContext||window.webkitAudioContext)(); return AC; }
+function tone(f,dur,when=0,type='square',g=0.05){
+  if(muted) return;
+  try{
+    const c=ac(),o=c.createOscillator(),v=c.createGain();
+    o.type=type;o.frequency.value=f;
+    v.gain.setValueAtTime(g,c.currentTime+when);
+    v.gain.exponentialRampToValueAtTime(0.0001,c.currentTime+when+dur);
+    o.connect(v);v.connect(c.destination);
+    o.start(c.currentTime+when);o.stop(c.currentTime+when+dur+0.02);
+  }catch(e){}
+}
+const sGood =()=>{tone(660,.09);tone(880,.12,.08)};
+const sCrit =()=>{tone(660,.08);tone(880,.08,.07);tone(1175,.16,.14)};
+const sSoft =()=>{tone(330,.12,0,'triangle')};
+const sDead =()=>{tone(170,.22,0,'sawtooth',.06);tone(120,.3,.1,'sawtooth',.06)};
+const sRing =()=>{tone(440,.5,0,'sine',.04);tone(480,.5,0,'sine',.04);tone(440,.5,.9,'sine',.04);tone(480,.5,.9,'sine',.04)};
+const sBook =()=>{[523,659,784,1047].forEach((f,i)=>tone(f,.14,i*.09,'square',.05))};
+const sTick =()=>{tone(980,.03,0,'square',.02)};
+
+/* ============ content pools ============ */
+const FIRST=['Dave','Mike','Randy','Carl','Tony','Wayne','Gus','Pete','Sal','Hank'];
+const GKN=['Donna','Linda','Carol','Brenda'];
+const B1=['Bayside','Tidewater','Shoreline','Delmarva','Coastal','Salt Air','Anchor','Two Rivers','Pocomoke','Seaside'];
+const B2=['Heating & Air','HVAC','Climate Control','Mechanical','Comfort Systems','Air Solutions'];
+const TOWNS=['Salisbury','Cambridge','Easton','Berlin','Onley','Exmore','Chesapeake','Suffolk','Pocomoke City','Crisfield'];
+const ARCH={
+  skeptic:{tag:'Suspicious. Short answers. Waiting to catch the lie.',pat:3,tmod:0},
+  grinder:{tag:'Wants a number in the first sixty seconds.',pat:3,tmod:0},
+  busy:{tag:'On a roof. Wind in the mic. Zero patience for fluff.',pat:3,tmod:-2},
+  chatty:{tag:'Friendly as hell. Has booked nothing since 2019.',pat:3,tmod:1},
+  boss:{tag:'28 years in the trade. Has hung up on a thousand of you.',pat:2,tmod:-2}
+};
+
+/* ============ node builders ============ */
+/* card: {t, k:'best'|'crit'|'ok'|'trap', resp, note, lesson?, end?:'booked'|'lost'|'dead'|'vm'} */
+
+function nOpener(p){return{ctx:'He picks up on the third ring.',line:`"Yeah, this is ${p.first}."`,cards:[
+  {t:`"Hey ${p.first} — it's just JJ. How've you been?"`,k:'best',
+   resp:`"…Good? Who is this?"`,
+   note:`The pattern-break opener. Gong's call data: this performs <b>6.6x higher</b> than standard openers. The weird familiarity is the point.`},
+  {t:`"Hi ${p.first}, my name is JJ with Jchrono Studios — how are you doing today?"`,k:'ok',
+   resp:`"What are you selling?" — you can hear his eyes roll.`,
+   note:`Telemarketer cadence. He's heard this exact opener fifty times.`,
+   lesson:`Standard opener = instant telemarketer. "How've you been?" breaks the pattern — Gong measured 6.6x more meetings.`},
+  {t:`"Hey ${p.first} — did I catch you at a bad time? I know you guys are probably slammed with this heat, so I'll keep it really quick, I promise."`,k:'trap',
+   resp:`"Yeah. You did." CLICK.`,
+   note:`<b>BANNED LINE.</b> Gong's data: asking "bad time?" makes the meeting <b>40% LESS likely</b>. You handed him the exit and he took it.`,
+   lesson:`"Did I catch you at a bad time?" is banned — Gong: −40%. Never hand him the exit door on a platter.`}
+]}}
+
+function nWho(p){return{ctx:`There's a pause. He's deciding whether to hang up.`,line:`"…Who is this?"`,cards:[
+  {t:`"Yeah, fair — you don't know me. I'm a web designer, and honestly this is a cold call… but it's a short one, and it's specifically about ${p.biz}. Can I tell you why I called?"`,k:'best',
+   resp:`"…Alright. Thirty seconds."`,
+   note:`Stating your reason plainly = <b>2.1x higher success</b> (Gong). Honest beats clever — there's no lie to catch you in.`},
+  {t:`"I help HVAC companies dominate Google, 10x their inbound lead flow, and build a predictable pipeline that runs itself — and I'd love to show you exactly how we're doing it for shops like yours."`,k:'ok',
+   resp:`"Uh huh. We're good on all that."`,
+   note:`Hype voice. He's got a wall for guys who talk like this.`,
+   lesson:`Hype = commodity wall. Just say why you called — Gong measured 2.1x when the reason is stated plainly.`},
+  {t:`"Mike over at ${p.otherbiz} said I should give you a ring — he told me you run one of the tightest shops on the Shore and that you'd definitely want to hear about this."`,k:'trap',
+   resp:`"Mike WHO? I know every Mike on the Shore. I'm calling him." CLICK.`,
+   note:`<b>FAKE REFERRAL.</b> One "Mike who?" and you're a liar at hello — in a trade where everybody knows everybody.`,
+   lesson:`Fake referrals are banned. Nothing in this system requires lying — honesty IS the system.`}
+]}}
+
+function nReason(p){return{ctx:`You got your thirty seconds. The clock in his head is running.`,line:`"Alright, go."`,cards:[
+  {t:`"I was looking at ${p.biz} online last night — I found a couple spots where I think you're losing jobs to other HVAC companies in ${p.town} without ever knowing it. The big one: when a call rings out, that customer gets nothing — and they just call the next company on Google."`,k:'best',
+   resp:`"…Okay. I'm listening."`,
+   note:`Specific, about HIS business, and it names the real villain: the next company on Google.`},
+  {t:`"We do websites, search rankings, review management, AI chat, social content, branded email campaigns — the full digital package, all handled for you under one roof."`,k:'ok',
+   resp:`"I got a website. My nephew did it."`,
+   note:`Feature list = commodity. Now you're every agency that ever called him.`,
+   lesson:`Sell the leak (missed calls), never the toolbox. A feature list invites "I already have a guy."`},
+  {t:`"We're a GoHighLevel agency — we set you up on an all-in-one CRM platform that automates your entire pipeline, from lead capture to nurture sequences to appointment booking, completely hands-free."`,k:'trap',
+   resp:`"A what? Sounds like software. Not interested." CLICK.`,
+   note:`<b>COMMODITY WORDS.</b> "Platform," "CRM," "software" — banned on calls. He can google GoHighLevel and find $97/month.`,
+   lesson:`Never say GoHighLevel / CRM / software / platform. It's a front desk — his number, his calendar. Sell recovered calls.`}
+]}}
+
+function nDiscovery(p){return{ctx:`Discovery. Make HIM say the problem out loud — then the math is his math.`,line:`"Okay. I'm listening."`,cards:[
+  {t:`"Can I ask — when you guys are out on jobs in the middle of summer, what happens to the phone right now?"`,k:'best',
+   resp:`"…Honestly? It rings. Somebody grabs it if they can. Mostly it goes to voicemail."`,
+   note:`NEPQ discovery — he just said the problem himself. Whatever number comes next is HIS number, not yours.`},
+  {t:`"Most owners tell me they answer fine — but Invoca's platform data says 27% of home-service calls ring out, and fewer than 3% of the people who hit voicemail leave a message. What's it look like at ${p.biz}?"`,k:'crit',
+   resp:`"…Huh. Probably about that, honestly."`,
+   note:`<b>⚡ CITED STAT — CRITICAL HIT.</b> 27% unanswered, &lt;3% leave a voicemail — Invoca platform data. A real number plus a question lands clean.`},
+  {t:`"Studies show the average HVAC shop your size loses about $50,000 a year from missed calls alone — and that's before you even count the replacement jobs that walk out the door with them."`,k:'trap',
+   resp:`"Says who? What study?" …you've got nothing. CLICK.`,
+   note:`<b>FAKE STAT.</b> There is no "$50k study" — it lives on agency blogs with no source. One "says who?" killed your credibility.`,
+   lesson:`The canned $50k stat has no source — never sell a number you can't cite. Build the math from HIS inputs instead.`}
+]}}
+
+function nObj(p,a){
+  if(a==='skeptic')return{ctx:`Objection — Hormozi bucket: Preference. He thinks there's a hook in the water.`,line:`"Why free? What's the catch?"`,cards:[
+    {t:`"I'm building case studies in HVAC. You like it, we talk about keeping it. You don't — you keep the homepage anyway. I win either way, because I get the rep."`,k:'best',
+     resp:`"Hm. Fair enough."`,
+     note:`The catch IS the honest answer. Suspicion dies when the real reason shows up.`},
+    {t:`"No catch at all! It's one hundred percent free, no strings attached, no hidden fees, no obligation whatsoever — we just genuinely love helping out local businesses in the community!"`,k:'ok',
+     resp:`"Everything's got strings."`,
+     note:`"No catch!" is exactly what a catch sounds like.`,
+     lesson:`Skeptics don't believe "no strings." Give the real reason — case studies — and the suspicion has nowhere to live.`},
+    {t:`"Tell you what — you leave us a quick 5-star Google review this week, and I'll throw the entire setup in completely free. That's a five-hundred-dollar value for about two minutes of your time."`,k:'trap',
+     resp:`"…Aren't you supposed to EARN those?" CLICK.`,
+     note:`<b>BANNED TRADE.</b> Google and the FTC prohibit incentivized reviews. The founding-3 trade is a written testimonial + case study — never a review.`,
+     lesson:`Never trade anything for a Google review (Google/FTC rules). Reviews get REQUESTED through the product, after real jobs.`}
+  ]};
+  if(a==='grinder')return{ctx:`Objection — bucket: Money. But it's way too early for money.`,line:`"Look, what's this gonna cost me? Just give me the number."`,cards:[
+    {t:`"The homepage is free no matter what happens. If the whole system fits you, it's a flat monthly — but I honestly don't know if it fits you yet. That's what the five minutes is for. Would you be opposed to looking first?"`,k:'best',
+     resp:`"…Slick. Fine. Keep going."`,
+     note:`Price without the demo is just a number to say no to. You looped it back to the Zoom — the only goal.`},
+    {t:`"It's $500 setup plus $297 a month."`,k:'ok',
+     resp:`"Eight hundred bucks?! For a WEBSITE? Yeah… let me think about it."`,
+     note:`True number, wrong moment. With no value frame around it, the price is just a big scary number.`,
+     lesson:`Pricing is Zoom material. On the call, price has no frame — the call's only goal is booking the screen-share.`},
+    {t:`"For you? I could do $100 a month, locked in for life, if you sign today — that's less than you spend on drill bits, and I'm only doing it because I want ${p.biz} as a flagship client."`,k:'trap',
+     resp:`"Huh. Why's it that cheap — what's wrong with it?" The deal you just invented loses money forever. CLICK.`,
+     note:`<b>DEAD DEAL.</b> The $100-for-life deal is dead, forever. The monthly IS the business — and a too-cheap price made him suspicious anyway.`,
+     lesson:`Never discount the monthly. Founding-3 waives the SETUP in trade for a testimonial + case study. One price story, every call.`}
+  ]};
+  if(a==='busy')return{ctx:`Objection — bucket: Timing. There's wind in the mic and a drill running somewhere.`,line:`"Buddy, I'm literally on a roof right now."`,cards:[
+    {t:`"Yeah — no worries. When's a better five minutes: today after you're down, or tomorrow before the trucks roll out?"`,k:'best',
+     resp:`"…Tomorrow. Eight-ish. Make it quick."`,
+     note:`Two concrete times, never "sometime." Timing is the easiest bucket — if you respect the clock.`},
+    {t:`"I'll be super quick, I promise — so basically what we do is build you a complete online presence that captures every single lead that ever tries to reach you, day or night, rain or shine…"`,k:'ok',
+     resp:`"I SAID I'm on a roof."`,
+     note:`You promised quick and then kept pitching. He noticed.`,
+     lesson:`"Quick, I promise" followed by a pitch is a lie three seconds old. Take the timing objection at face value — offer two times.`},
+    {t:`"This'll only take thirty seconds — so, we build websites with AI chat, review automation, search optimization…"`,k:'trap',
+     resp:`CLICK. (He was holding a drill. On a roof.)`,
+     note:`<b>STEAMROLLED.</b> The bucket was Timing. The answer is a better time — never a faster pitch.`,
+     lesson:`When a man on a roof says he's busy, the move is two concrete callback times. Steamrolling is how numbers get blocked.`}
+  ]};
+  /* chatty */
+  return{ctx:`Objection — bucket: Stall, disguised as friendliness. He will talk for an hour and buy nothing.`,line:`"Oh man, websites — we've been MEANING to do something about ours since like 2019? My cousin started one for us, then he moved to Tampa…"`,cards:[
+    {t:`"Ha — sounds like it's been on the list a while. Let me make it easy: five-minute Zoom, I show you what I've got for ${p.biz}, and either it's worth a conversation or you walked away with free ideas. Would you be opposed?"`,k:'best',
+     resp:`"…Y'know what? Sure."`,
+     note:`Warmth is fine — steered to exactly ONE concrete next step. Friendly ≠ booked until there's a calendar invite.`},
+    {t:`"Ha, 2019! Time flies, man. So how's business been down there? You guys staying busy with all this heat? I heard the Shore's been getting absolutely slammed this season…"`,k:'ok',
+     resp:`Eleven minutes later you know his boat's name. You have booked nothing.`,
+     note:`The time-waster's trap isn't hostility — it's comfort.`,
+     lesson:`Every minute of friendly chat costs a dial. Match his warmth for one beat, then steer to the ask.`},
+    {t:`"Tell you what, I'll just shoot all the info over to your email — everything we talked about, some examples, a few case studies — and you can take a look whenever you get a free minute. No pressure at all!"`,k:'trap',end:'lost',
+     resp:`"Perfect!" — and that email joins the 2019 website plan. Forever.`,
+     note:`<b>EMAIL GRAVEYARD.</b> You offered the stall before he did. "Whenever" means never.`,
+     lesson:`Never offer "info whenever" — the email can't show the text-back firing. Two concrete times, every close.`}
+  ]};
+}
+
+function nMath(p){
+  const yr=p.slip*p.ticket*52, lo=p.slip*p.ticket*12;
+  return{ctx:`THE MONEY MATH. His inputs, out loud, right now. (Longer timer — you're doing arithmetic.)`,time:14,
+  line:`"I dunno… maybe ${p.slip} calls a week slip through. Average repair runs, what, $${p.ticket}."`,cards:[
+    {t:`"So ${p.slip} a week at $${p.ticket}… back of the envelope, that's about $${fmt(yr)} a year walking to the next company on Google. Does that number feel right to you?"`,k:'crit',
+     resp:`"…When you put it like that. Yeah. That's not great."`,
+     note:`<b>⚡ HIS math: ${p.slip} × $${p.ticket} × 52 weeks ≈ $${fmt(yr)}.</b> Every input came out of his mouth ten seconds ago — he can't argue with his own numbers.`},
+    {t:`"So ${p.slip} a week at $${p.ticket} — that's like $${fmt(lo)} a year, right?"`,k:'ok',
+     resp:`"$${fmt(lo)}? Eh… honestly, that's survivable."`,
+     note:`Wrong math — you multiplied by 12 like they were monthly. Weekly numbers × 52. You just shrank his problem by 4x and he relaxed.`,
+     lesson:`Weekly × 52, always. Botched math doesn't just lose points — it argues AGAINST you.`},
+    {t:`"Industry data says a shop your size typically loses about $50,000 a year to missed calls — that's the national average across thousands of HVAC companies, so you're probably right in that range."`,k:'trap',
+     resp:`"'Industry data.' Says WHO exactly?" CLICK.`,
+     note:`<b>FAKE STAT — AND YOU HAD THE REAL ONE.</b> His true numbers were sitting right there. Never reach for a canned stat when his own math is in your hand.`,
+     lesson:`The $50k stat has no source. The whole point of discovery is that the math is HIS — built live, every call.`}
+  ]};
+}
+
+function nReveal(p){
+  if(p.demo)return{ctx:`HUD says DEMO ✓ BUILT — it's real, it's on your screen. Say so.`,line:`"Okay. So what's the pitch?"`,cards:[
+    {t:`"Here's the thing — I'm not even sure it makes sense for us to talk yet. But I went ahead and built ${p.biz} a new homepage over the weekend. It's on my screen right now — wired so any call you miss, the customer instantly gets a text back from your number."`,k:'best',
+     resp:`"You built it already? …Huh."`,
+     note:`The reveal. It exists, so you can say it — proof beats promises, and "your number" keeps it his, not yours.`},
+    {t:`"It's got AI-powered chat, automated review funnels, a self-serve booking engine, real-time analytics dashboards, conversion tracking — honestly the tech stack alone is worth the conversation."`,k:'ok',
+     resp:`"I don't know what half those words mean."`,
+     note:`Sell the vacation, not the engine (Hormozi). He wants the job on his calendar when he climbs out of the attic — not "funnels."`,
+     lesson:`Outcome, never mechanics: phone answers itself, customer books, job's on the calendar. That's the vacation.`},
+    {t:`"And here's the best part — if you sign up today, I can lock you in at a special founding rate I'm only offering the first few companies in ${p.town}. After that it goes up."`,k:'trap',
+     resp:`"Sign up for WHAT? You haven't shown me anything." CLICK.`,
+     note:`<b>CLOSED TOO EARLY.</b> You squeezed before the reveal. Show, then ask. The call's goal is the Zoom — never the sale.`,
+     lesson:`No closing on the cold call. Show the thing, ask for five minutes, send the invite. That's the whole win.`}
+  ]};
+  return{ctx:`HUD says DEMO ✗ NOT BUILT. You can still dial — but watch what you claim.`,line:`"Okay. So what's the pitch?"`,cards:[
+    {t:`"I'm building ${p.biz} a new homepage this week — and I want it on a screen in front of you when it's done. Would you be opposed to a five-minute Zoom Thursday?"`,k:'best',
+     resp:`"…This week, huh. Alright."`,
+     note:`No demo = the honest version. "I'm building it this week" still books — and nothing can unravel, because it's true.`},
+    {t:`"It's got AI-powered chat, automated review funnels, a self-serve booking engine, real-time analytics dashboards, conversion tracking — honestly the tech stack alone is worth the conversation."`,k:'ok',
+     resp:`"I don't know what half those words mean."`,
+     note:`Sell the vacation, not the engine (Hormozi).`,
+     lesson:`Outcome, never mechanics: phone answers itself, customer books, job's on the calendar.`},
+    {t:`"I actually already built the whole thing — it's sitting on my screen right now, fully wired up with the text-back, the booking calendar, all of it. Honestly it came out really clean."`,k:'trap',
+     resp:`"Oh yeah? Email it to me right now — I'll wait." …You have nothing to send. CLICK.`,
+     note:`<b>CAUGHT LYING IN FOUR SECONDS.</b> You claimed a demo that doesn't exist. Nothing in any script may claim what isn't true — honesty isn't a style choice here, it's the system.`,
+     lesson:`Never say "it's on my screen" when it isn't. The honest swap — "I'm building yours this week" — books the same Zoom with zero risk.`}
+  ]};
+}
+
+function nAsk(p){return{ctx:`Land the plane. The only goal of this entire call:`,line:`"…Alright. So now what?"`,cards:[
+  {t:`"Would you be opposed to a five-minute Zoom? You watch the text-back fire, you tell me if it's worth a conversation. Tomorrow at 8:15 or Thursday at 4:30 — which is worse?"`,k:'best',end:'booked',
+   resp:`"…Thursday, I guess."`,
+   note:`The "opposed" close + two concrete times. Calendar invite within five minutes — invite sent IS the win condition.`},
+  {t:`"Can I just email you over some info with all the details, a few examples of our work, and some case studies — and you can take a look whenever you get a chance and let me know what you think?"`,k:'ok',end:'lost',
+   resp:`"Sure. Send it over." (It will never be opened.)`,
+   note:`You offered the stall. Email can't show the text-back firing — that part he has to SEE.`,
+   lesson:`"Info whenever" is the email graveyard. The ask is five minutes on a screen + two concrete times.`},
+  {t:`"Awesome! So it's just $500 down and $297 a month, and I can have you fully set up before the weekend — want me to send the invoice over right now so we can lock in your spot?"`,k:'trap',
+   resp:`"INVOICE?!" CLICK.`,
+   note:`<b>YOU TRIED TO CLOSE A COLD CALL.</b> The only goal is the Zoom. "Calendar invite sent" is the entire definition of winning.`,
+   lesson:`Never close on the cold call. Zoom first — price lives on the Zoom, with the demo and the guarantee around it.`}
+]}}
+
+function nGate(p){return{ctx:`A receptionist answers. She has hung up on four hundred salesmen. She is not your obstacle — she's your first recruit.`,line:`"${p.biz}, this is ${p.gk}."`,cards:[
+  {t:`"Hey ${p.gk}, it's just JJ — hoping you can help me out. Who handles the website stuff over there… is that ${p.first}?"`,k:'best',
+   resp:`"That'd be ${p.first}… hold on. ${p.first.toUpperCase()}! PHONE!"`,
+   note:`Honest, used her name, asked for help. Recruit her, never trick her — she lives the missed-call problem more than anyone in the building.`},
+  {t:`"Hi there — could I speak to the owner please? It's a business call, and I promise I won't take more than a couple of minutes of his time. Is he around this morning?"`,k:'ok',
+   resp:`"He's busy. What's this regarding?" — she's screening you now.`,
+   note:`"The owner" told her you don't know him.`,
+   lesson:`Use his first name and HER name. A recruited gatekeeper tells you exactly when to call back — a suspicious one blocks your number.`},
+  {t:`"It's an important business matter regarding his account — I really can't get into the details with anyone but him, but I can tell you he's definitely going to want to take this call."`,k:'trap',
+   resp:`"His 'account.' Uh-huh. He's unavailable. Permanently." CLICK.`,
+   note:`<b>YOU TRIED TO TRICK THE GATEKEEPER.</b> She's heard that exact line four hundred times. Same rule as everywhere: honest beats clever.`,
+   lesson:`Never run tricks on the gatekeeper. Honest + recruit her ("you see how the phones stack up in summer better than anyone").`}
+]}}
+
+function nVM(p){return{ctx:`Ring… ring… ring… "You've reached ${p.biz}, leave a message." This is attempt 3 in the cadence — the ONE voicemail this lead will ever get.`,time:10,line:`BEEP.`,cards:[
+  {t:`"${p.first}, it's JJ at Jchrono Studios. I built ${p.biz} a new homepage and I want you to see it before I do anything else with it. 443-555-0119. Again — 443-555-0119."`,k:'best',end:'vm',
+   resp:`Twelve seconds. Name, one line, number twice. Logged. Next dial.`,
+   note:`THE voicemail: 12 seconds, fired on attempt 3, once per lead EVER. Curiosity does the work — the details stay for the live call.`},
+  {t:`(Hang up. Leave nothing.)`,k:'ok',end:'vm',
+   resp:`No voicemail. The touch still counts — but you just skipped the one scripted VM this lead gets.`,
+   note:`Defensible — but the cadence spends its single voicemail HERE, on attempt 3, on purpose.`,
+   lesson:`The cadence carries exactly one 12-second voicemail per lead, at attempt 3. Know when to spend it.`},
+  {t:`"Hey, so, my name is JJ and I'm with Jchrono Studios, and we specialize in digital solutions for HVAC contractors — websites, automation, review management, AI chat…"`,k:'trap',end:'vm',
+   resp:`Deleted at second nine. And you just spent this lead's ONE voicemail on it.`,
+   note:`<b>THE 90-SECOND PITCH VM.</b> Fewer than 3% of people sent to voicemail even leave messages (Invoca) — nobody is listening to a minute of features.`,
+   lesson:`Voicemail = 12 seconds: name, one line, number twice. One per lead, ever. Long VMs get deleted AND burn the slot.`}
+]}}
+
+/* ============ prospect + run generation ============ */
+function genProspect(arch){
+  const first=rnd(FIRST), gk=rnd(GKN);
+  const biz = arch==='boss' ? `Earl's Heating & Air` : `${rnd(B1)} ${rnd(B2)}`;
+  return{
+    arch, first: arch==='boss'?'Earl':first, gk,
+    biz, otherbiz:`${rnd(B1)} ${rnd(B2)}`,
+    town:rnd(TOWNS),
+    slip: arch==='boss' ? 5+Math.floor(Math.random()*2) : 2+Math.floor(Math.random()*4),
+    ticket: arch==='boss' ? rnd([500,550,600]) : rnd([300,350,400,450,500]),
+    demo: Math.random()<0.55,
+    gkOn: arch!=='boss' && Math.random()<0.3,
+    vm:false
+  };
+}
+function makeRun(){
+  const calls=shuffle(['skeptic','grinder','busy','chatty']).map(genProspect);
+  if(Math.random()<0.5){const i=1+Math.floor(Math.random()*3);calls[i].vm=true;calls[i].gkOn=false;}
+  calls.push(genProspect('boss'));
+  return calls;
+}
+function buildNodes(p){
+  if(p.vm) return [nVM(p)];
+  const ns=[nOpener(p),nWho(p),(Math.random()<0.5?nReason(p):nDiscovery(p)),nObj(p,p.arch)];
+  if(p.arch==='boss') ns.push(nObj(p,rnd(['skeptic','grinder','busy'])));
+  ns.push(nMath(p),nReveal(p),nAsk(p));
+  if(p.gkOn) ns.unshift(nGate(p));
+  return ns;
+}
+
+/* ============ game state ============ */
+const PTS={best:100,crit:150,ok:25,book:500,bossbook:1000,speed:5,comboStep:25};
+let S=null, T=null;
+
+function newRun(){
+  S={queue:makeRun(),call:0,score:0,combo:0,bestCombo:0,stamps:[],film:[],booked:0,live:0,
+     nodes:null,ni:0,pat:3,p:null,locked:false};
+  hud();
+  nextCall();
+}
+function hud(){
+  $('hud').classList.add('on');
+  $('callchip').textContent=`CALL ${Math.min(S.call+1,5)}/5`;
+  $('scorechip').textContent=fmt(S.score);
+  $('combochip').textContent=`COMBO ×${S.combo}`;
+  const d=$('demochip');
+  if(S.p&&!S.p.vm){d.style.display='';d.className='chip '+(S.p.demo?'demo-y':'demo-n');d.textContent=S.p.demo?'DEMO ✓ BUILT':'DEMO ✗ NOT YET';}
+  else d.style.display='none';
+}
+function show(id){['title','ring','call','result'].forEach(s=>$(s).classList.toggle('on',s===id));}
+
+/* ============ ring screen ============ */
+function nextCall(){
+  if(S.call>=S.queue.length){results();return;}
+  S.p=S.queue[S.call]; S.nodes=buildNodes(S.p); S.ni=0;
+  S.pat=ARCH[S.p.arch].pat;
+  hud();
+  const p=S.p;
+  $('ringwho').textContent = p.vm ? `Dialing: ${p.biz} — ${p.town}` : `Dialing: ${p.biz} — ${p.town}`;
+  $('ringsub').textContent = S.call===4 ? 'FINAL DIAL — the boss.' : `Call ${S.call+1} of 5`;
+  $('ringwarn').textContent = p.vm ? '' : (p.demo ? 'You built his homepage last night. It’s on your screen.' : 'No demo built for this one yet — careful what you claim.');
+  show('ring'); sRing();
+  setTimeout(()=>{beginCall();},1800);
+}
+function beginCall(){
+  const p=S.p;
+  $('pname').textContent = p.vm ? '(voicemail)' : (S.call===4?`Earl — the boss`:p.first);
+  $('pbiz').textContent = `${p.biz} · ${p.town}`;
+  $('pmood').textContent = ARCH[p.arch].tag;
+  $('callend').innerHTML='';
+  show('call');
+  renderNode();
+}
+
+/* ============ decision loop ============ */
+function bars(){ $('pbars').innerHTML = '▰'.repeat(S.pat)+'<span style="opacity:.25">'+'▰'.repeat(Math.max(0,ARCH[S.p.arch].pat-S.pat))+'</span>'; }
+function renderNode(){
+  const node=S.nodes[S.ni]; S.locked=false; bars(); hud();
+  $('dlg').innerHTML = `<div class="ctx">${node.ctx}</div><div class="pline">${node.line}</div>`;
+  const wrap=$('cards'); wrap.innerHTML='';
+  const order=shuffle(node.cards);
+  order.forEach((c,i)=>{
+    const b=document.createElement('button');
+    b.className='cardbtn';
+    b.innerHTML=`<span class="key">${i+1}</span><span>${c.t}</span>`;
+    b.onclick=()=>pick(c,node);
+    wrap.appendChild(b);
+  });
+  startTimer(node.time ?? Math.max(5, 9+ARCH[S.p.arch].tmod));
+}
+function startTimer(sec){
+  stopTimer();
+  const bar=$('tbar'); let left=sec*1000; const total=sec*1000;
+  bar.style.width='100%'; bar.style.background='var(--green)';
+  T=setInterval(()=>{
+    left-=100;
+    const f=left/total;
+    bar.style.width=(f*100)+'%';
+    bar.style.background = f>0.5?'var(--green)':(f>0.25?'var(--amber)':'var(--red)');
+    if(f<=0.3 && Math.round(left/100)%5===0) sTick();
+    if(left<=0){stopTimer();timeout();}
+  },100);
+}
+function stopTimer(){ if(T){clearInterval(T);T=null;} }
+function timeLeftFrac(){ const w=parseFloat($('tbar').style.width); return isNaN(w)?0:w/100; }
+
+function timeout(){
+  if(S.locked)return; S.locked=true;
+  disableCards();
+  S.combo=0;
+  const L={lesson:'Dead air kills calls. Hesitation reads as scripted — drill the beats until the next line is automatic (that’s what Script Lab is for).'};
+  S.film.push(L.lesson);
+  $('dlg').innerHTML += `<div class="resp">…</div><div class="resp">"Hello? …Yeah, okay." CLICK.</div>
+    <div class="note r"><b>✖ DEAD AIR.</b> The timer hit zero. ${L.lesson}</div>`;
+  sDead();
+  endCallButton('dead');
+}
+function disableCards(){ document.querySelectorAll('.cardbtn').forEach(b=>b.disabled=true); }
+
+function pick(card,node){
+  if(S.locked)return; S.locked=true;
+  const frac=timeLeftFrac();
+  stopTimer(); disableCards();
+  let cls='g', head='✓ WHY IT WORKS — ';
+  if(card.k==='best'||card.k==='crit'){
+    S.combo++; S.bestCombo=Math.max(S.bestCombo,S.combo);
+    let pts=(card.k==='crit'?PTS.crit:PTS.best)+(S.combo-1)*PTS.comboStep+Math.round(frac*10)*PTS.speed;
+    S.score+=pts;
+    if(card.k==='crit'){cls='c';head='⚡ CRITICAL HIT — ';sCrit();}else sGood();
+    if(card.end==='booked'){S.score+= (S.call===4?PTS.bossbook:PTS.book);sBook();}
+  }else if(card.k==='ok'){
+    S.combo=0; S.score+=PTS.ok; S.pat--; bars();
+    cls='a'; head='— COST YOU — '; sSoft();
+    if(card.lesson)S.film.push(card.lesson);
+  }else{ /* trap */
+    S.combo=0; cls='r'; head='✖ ';
+    sDead();
+    if(card.lesson)S.film.push(card.lesson);
+  }
+  hud();
+  $('dlg').innerHTML = `<div class="ctx">you said: ${card.t}</div><div class="resp">${card.resp}</div>
+    <div class="note ${cls}"><b>${head}</b>${card.note}</div>`;
+  $('cards').innerHTML='';
+
+  /* where to next */
+  if(card.k==='trap'){ endCallButton(card.end==='lost'?'lost':(card.end==='vm'?'vm':'dead')); return; }
+  if(card.end==='booked'){ endCallButton('booked'); return; }
+  if(card.end==='lost'){ endCallButton('lost'); return; }
+  if(card.end==='vm'){ endCallButton('vm'); return; }
+  if(S.pat<=0){
+    S.film.push('Three soft mistakes = one hang-up. The patience meter is real — sloppy beats stack.');
+    $('dlg').innerHTML += `<div class="resp">"Look, I gotta go." CLICK.</div>
+      <div class="note r"><b>✖ PATIENCE GONE.</b> No single line killed it — three soft ones did.</div>`;
+    sDead(); endCallButton('dead'); return;
+  }
+  /* advance */
+  const btn=document.createElement('button');
+  btn.className='contbtn go'; btn.textContent='NEXT BEAT ▸';
+  btn.onclick=()=>{S.ni++;renderNode();};
+  $('cards').appendChild(btn);
+  if(card.k==='best'||card.k==='crit'){ setTimeout(()=>{ if(btn.isConnected){S.ni++;renderNode();} }, 2800); }
+}
+
+function endCallButton(outcome){
+  const labels={booked:['✅ ZOOM BOOKED','Calendar invite within 5 minutes. That’s the whole win.'],
+                dead:['☠ HE HUNG UP','Log it, learn it, next dial. Don’t sit and analyze.'],
+                lost:['📪 LOST TO THE GRAVEYARD','Survived the call, booked nothing. "Whenever" means never.'],
+                vm:['📼 TOUCH LOGGED','Voicemail calls aren’t losses — the cadence rewards the boring work.']};
+  const cls={booked:'book',dead:'dead',lost:'lost',vm:'vm'}[outcome];
+  if(outcome==='booked'){S.booked++;}
+  if(!S.p.vm)S.live++;
+  S.stamps.push(outcome);
+  const ce=$('callend');
+  ce.innerHTML=`<div class="stamp ${cls}">${labels[outcome][0]}</div><div class="stampsub">${labels[outcome][1]}</div>`;
+  const btn=document.createElement('button');
+  btn.className='contbtn'; btn.textContent = S.call>=4 ? 'SEE THE DAMAGE ▸' : 'NEXT DIAL ▸';
+  btn.onclick=()=>{ce.innerHTML='';S.call++;nextCall();};
+  ce.appendChild(btn);
+  window.scrollTo({top:document.body.scrollHeight,behavior:'smooth'});
+}
+
+/* ============ results ============ */
+function results(){
+  $('hud').classList.remove('on');
+  $('fscore').textContent=fmt(S.score);
+  const prev=JSON.parse(localStorage.getItem('dod_best_v1')||'null');
+  let nb='';
+  if(!prev||S.score>prev.score){
+    localStorage.setItem('dod_best_v1',JSON.stringify({score:S.score,booked:S.booked,date:new Date().toISOString().slice(0,10)}));
+    if(prev) nb='★ NEW BEST BLOCK ★';
+  }
+  $('newbest').textContent=nb;
+  const icon={booked:'✅',dead:'☠',lost:'📪',vm:'📼'};
+  const word={booked:'BOOKED',dead:'HUNG UP',lost:'LOST',vm:'VOICEMAIL'};
+  $('stamps').innerHTML=S.stamps.map((s,i)=>`<div class="st"><span class="big">${icon[s]}</span>${i===4?'BOSS':'CALL '+(i+1)}<br>${word[s]}</div>`).join('');
+  $('rstats').innerHTML=`<span>Zooms booked: <b>${S.booked}</b></span><span>Best combo: <b>×${S.bestCombo}</b></span><span>Best ever: <b>${fmt(Math.max(S.score,prev?prev.score:0))}</b></span>`;
+  const seen=[...new Set(S.film)];
+  $('film').innerHTML='<h2>📋 FILM ROOM — what cost you this block</h2>'+
+    (seen.length?seen.map(l=>`<div class="item">${l}</div>`).join(''):'<div class="clean">Clean block. Zero violations, zero soft mistakes. Now go do it on a real phone — Tue/Wed, 8:30–9:15.</div>');
+  show('result');
+}
+
+/* ============ wiring ============ */
+$('startbtn').onclick=()=>{ac();newRun();};
+$('againbtn').onclick=()=>newRun();
+$('mute').textContent=muted?'🔇':'🔊';
+$('mute').onclick=()=>{muted=!muted;localStorage.setItem('dod_mute',muted?'1':'0');$('mute').textContent=muted?'🔇':'🔊';};
+const best=JSON.parse(localStorage.getItem('dod_best_v1')||'null');
+$('bestline').innerHTML = best ? `Best block: <b>${fmt(best.score)}</b> · ${best.booked} Zooms booked · ${best.date}` : 'No best block yet. The list rewards the boring work.';
+document.addEventListener('keydown',e=>{
+  if(!$('call').classList.contains('on'))return;
+  if(['1','2','3'].includes(e.key)){const b=document.querySelectorAll('.cardbtn:not(:disabled)')[+e.key-1];if(b)b.click();}
+  if(e.key==='Enter'||e.key===' '){const c=document.querySelector('.contbtn');if(c){e.preventDefault();c.click();}}
+});
+</script>
+</body>
+</html>
